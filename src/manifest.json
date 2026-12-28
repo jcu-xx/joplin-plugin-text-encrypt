@@ -1,0 +1,13 @@
+{
+  "manifest_version": 1,
+  "id": "io.github.jcu-xx.text-encrypt",
+  "app_min_version": "3.0",
+  "version": "1.0.0",
+  "name": "Text Encrypt (AES-256)",
+  "description": "Cifra fragmentos de texto seleccionados con contraseña y los descifra en ventana emergente.",
+  "author": "Juan Carlos Udías",
+  "homepage_url": "https://github.com",
+  "repository_url": "https://github.com",
+  "keywords": ["encrypt", "security", "aes"],
+  "platforms": ["desktop", "mobile"]
+}
