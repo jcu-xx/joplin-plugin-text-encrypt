@@ -6,7 +6,7 @@ const ToolbarButtonLocation = {
 joplin.plugins.register({
 	onStart: async function () {
 		const dialog = await joplin.views.dialogs.create('textEncryptDialog');
-		await joplin.views.dialogs.setButtons(dialog, []); // Sin botones nativos problemáticos
+		await joplin.views.dialogs.setButtons(dialog, []);
 
 		await joplin.commands.register({
 			name: 'toggleTextEncrypt',
@@ -16,32 +16,29 @@ joplin.plugins.register({
 				const selectedText: string = await joplin.commands.execute('selectedText');
 
 				if (selectedText && selectedText.trim().length > 0) {
-					// MODO CIFRAR: Hay texto seleccionado
 					if (selectedText.startsWith('🔒[') && selectedText.endsWith(']🔒')) {
 						await openDecryptDialog(dialog, selectedText, true);
 					} else {
 						await openEncryptDialog(dialog, selectedText);
 					}
 				} else {
-					// MODO DESCIFRAR POR CURSOR: Buscar bloque 🔒[...]🔒 alrededor del cursor
 					const note = await joplin.workspace.selectedNote();
 					if (!note) return;
 
 					const body: string = note.body || '';
-					// En móvil/editor, buscamos bloques 🔒[...]🔒 en la nota
 					const regex = /🔒\[([A-Za-z0-9+/=]+)\]🔒/g;
 					const matches = [...body.matchAll(regex)];
 
 					if (matches.length === 0) {
-						await showInfoDialog(dialog, 'Selecciona primero el texto que quieres cifrar, o toca sobre un bloque 🔒[...]🔒 ya cifrado.');
+						await showInfoDialog(
+							dialog,
+							'Selecciona primero el texto que quieres cifrar, o toca sobre un bloque 🔒[...]🔒 ya cifrado.'
+						);
 						return;
 					}
 
-					// Si hay un solo bloque en la nota o varios, intentamos detectar por selección/línea
-					// Como fallback seguro en Android si el cursor no reporta offset exacto:
 					let targetMatch = matches[0][0];
 					if (matches.length > 1) {
-						// Intentar obtener texto alrededor del cursor si el editor lo soporta
 						try {
 							const cursor = await joplin.commands.execute('editor.execCommand', {
 								name: 'getCursor',
@@ -80,11 +77,11 @@ async function showInfoDialog(dialog: string, message: string) {
 			<h3 style="margin-top: 0;">🔒 Cifrado de texto</h3>
 			<p style="line-height: 1.4;">${message}</p>
 			<div style="margin-top: 16px; text-align: right;">
-				<button id="btnClose" style="padding: 10px 18px; border: none; border-radius: 6px; background: #2d6cdf; color: white; font-weight: bold; font-size: 15px;">Entendido</button>
+				<button id="btnClose" type="button" style="padding: 10px 18px; border: none; border-radius: 6px; background: #2d6cdf; color: white; font-weight: bold; font-size: 15px;">Entendido</button>
 			</div>
 		</div>
 		<script>
-			document.getElementById('btnClose').addEventListener('click', () => {
+			document.getElementById('btnClose').addEventListener('click', function() {
 				webviewApi.postMessage({ action: 'close' });
 			});
 		</script>
@@ -114,8 +111,8 @@ async function openEncryptDialog(dialog: string, plainText: string) {
 			<div id="err" style="color: #e53935; font-size: 13px; min-height: 18px; margin-bottom: 10px;"></div>
 
 			<div style="display: flex; gap: 10px; justify-content: flex-end;">
-				<button id="btnCancel" style="padding: 10px 14px; border: 1px solid #888; border-radius: 6px; background: transparent; color: inherit; font-size: 15px;">Cancelar</button>
-				<button id="btnEncrypt" style="padding: 10px 16px; border: none; border-radius: 6px; background: #2e7d32; color: white; font-weight: bold; font-size: 15px;">Cifrar</button>
+				<button id="btnCancel" type="button" style="padding: 10px 14px; border: 1px solid #888; border-radius: 6px; background: transparent; color: inherit; font-size: 15px;">Cancelar</button>
+				<button id="btnEncrypt" type="button" style="padding: 10px 16px; border: none; border-radius: 6px; background: #2e7d32; color: white; font-weight: bold; font-size: 15px;">Cifrar</button>
 			</div>
 		</div>
 
@@ -161,11 +158,11 @@ async function openEncryptDialog(dialog: string, plainText: string) {
 				return '🔒[' + btoa(binary) + ']🔒';
 			}
 
-			document.getElementById('btnCancel').addEventListener('click', () => {
+			document.getElementById('btnCancel').addEventListener('click', function() {
 				webviewApi.postMessage({ action: 'cancel' });
 			});
 
-			document.getElementById('btnEncrypt').addEventListener('click', async () => {
+			document.getElementById('btnEncrypt').addEventListener('click', async function() {
 				const p1 = document.getElementById('pwd1').value;
 				const p2 = document.getElementById('pwd2').value;
 				const err = document.getElementById('err');
@@ -214,8 +211,8 @@ async function openDecryptDialog(dialog: string, cipherBlock: string, wasSelecte
 				<input id="pwd" type="password" placeholder="Contraseña" style="width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 8px; border-radius: 6px; border: 1px solid #888; font-size: 16px;" />
 				<div id="err" style="color: #e53935; font-size: 13px; min-height: 18px; margin-bottom: 10px;"></div>
 				<div style="display: flex; gap: 10px; justify-content: flex-end;">
-					<button id="btnCancel" style="padding: 10px 14px; border: 1px solid #888; border-radius: 6px; background: transparent; color: inherit; font-size: 15px;">Cancelar</button>
-					<button id="btnDecrypt" style="padding: 10px 16px; border: none; border-radius: 6px; background: #2d6cdf; color: white; font-weight: bold; font-size: 15px;">Ver texto</button>
+					<button id="btnCancel" type="button" style="padding: 10px 14px; border: 1px solid #888; border-radius: 6px; background: transparent; color: inherit; font-size: 15px;">Cancelar</button>
+					<button id="btnDecrypt" type="button" style="padding: 10px 16px; border: none; border-radius: 6px; background: #2d6cdf; color: white; font-weight: bold; font-size: 15px;">Ver texto</button>
 				</div>
 			</div>
 
@@ -224,8 +221,8 @@ async function openDecryptDialog(dialog: string, cipherBlock: string, wasSelecte
 				<div id="plainBox" style="padding: 12px; border-radius: 6px; background: rgba(128,128,128,0.15); border: 1px solid #888; font-family: monospace; font-size: 15px; word-break: break-all; user-select: all; margin-bottom: 14px;"></div>
 				
 				<div style="display: flex; flex-direction: column; gap: 8px;">
-					<button id="btnCloseKeep" style="padding: 10px; border: none; border-radius: 6px; background: #2d6cdf; color: white; font-weight: bold; font-size: 15px;">Cerrar (mantener cifrado)</button>
-					<button id="btnPermanent" style="padding: 10px; border: 1px solid #d32f2f; border-radius: 6px; background: transparent; color: #e53935; font-weight: bold; font-size: 14px;">Descodificar permanentemente en la nota</button>
+					<button id="btnCloseKeep" type="button" style="padding: 10px; border: none; border-radius: 6px; background: #2d6cdf; color: white; font-weight: bold; font-size: 15px;">Cerrar (mantener cifrado)</button>
+					<button id="btnPermanent" type="button" style="padding: 10px; border: 1px solid #d32f2f; border-radius: 6px; background: transparent; color: #e53935; font-weight: bold; font-size: 14px;">Descodificar permanentemente en la nota</button>
 				</div>
 			</div>
 		</div>
@@ -261,18 +258,21 @@ async function openDecryptDialog(dialog: string, cipherBlock: string, wasSelecte
 					{ name: 'AES-GCM', length: 256 },
 					false,
 					['decrypt']
-);
-const decrypted = await crypto.subtle.decrypt(
-{ name: 'AES-GCM', iv: iv },
-key,
-data
-);
-return new TextDecoder().decode(decrypted);
-}
-document.getElementById('btnCancel').addEventListener('click', () => {
-webviewApi.postMessage({ action: 'close' });
-});
-document.getElementById('btnDecrypt').addEventListener('click', async () => {
+				);
+
+				const decrypted = await crypto.subtle.decrypt(
+					{ name: 'AES-GCM', iv: iv },
+					key,
+					data
+				);
+
+				return new TextDecoder().decode(decrypted);
+			}
+
+			document.getElementById('btnCancel').addEventListener('click', function() {
+				webviewApi.postMessage({ action: 'close' });
+			});
+			document.getElementById('btnDecrypt').addEventListener('click', async function() {
 const pwd = document.getElementById('pwd').value;
 const err = document.getElementById('err');
 if (!pwd) {
@@ -288,10 +288,10 @@ document.getElementById('stepResult').style.display = 'block';
 err.textContent = 'Contraseña incorrecta o bloque dañado.';
 }
 });
-document.getElementById('btnCloseKeep').addEventListener('click', () => {
+document.getElementById('btnCloseKeep').addEventListener('click', function() {
 webviewApi.postMessage({ action: 'close' });
 });
-document.getElementById('btnPermanent').addEventListener('click', () => {
+document.getElementById('btnPermanent').addEventListener('click', function() {
 webviewApi.postMessage({ action: 'permanent', plain: decryptedPlain });
 });
 
