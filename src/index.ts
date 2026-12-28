@@ -1,7 +1,7 @@
-import joplin from 'api';
-import { ToolbarButtonLocation } from 'api/types';
-
 declare const joplin: any;
+const ToolbarButtonLocation = {
+	EditorToolbar: 'editorToolbar',
+};
 
 joplin.plugins.register({
 	onStart: async function () {
