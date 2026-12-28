@@ -51,9 +51,7 @@ joplin.plugins.register({
 									targetMatch = lineMatch[0];
 								}
 							}
-						} catch (e) {
-							// Ignorar si el editor móvil no expone getCursor
-						}
+						} catch (e) {}
 					}
 
 					await openDecryptDialog(dialog, targetMatch, false);
@@ -73,40 +71,73 @@ async function showInfoDialog(dialog: string, message: string) {
 	await joplin.views.dialogs.setHtml(
 		dialog,
 		`
-		<div style="font-family: sans-serif; padding: 12px; color: var(--joplin-color);">
+		<form name="infoForm" style="font-family: sans-serif; padding: 12px; color: var(--joplin-color);">
 			<h3 style="margin-top: 0;">🔒 Cifrado de texto</h3>
 			<p style="line-height: 1.4;">${message}</p>
 			<div style="margin-top: 16px; text-align: right;">
-				<button id="btnClose" type="button" style="padding: 10px 18px; border: none; border-radius: 6px; background: #2d6cdf; color: white; font-weight: bold; font-size: 15px;">Entendido</button>
+				<button type="submit" style="padding: 10px 18px; border: none; border-radius: 6px; background: #2d6cdf; color: white; font-weight: bold; font-size: 15px;">Entendido</button>
 			</div>
-		</div>
-		<script>
-			document.getElementById('btnClose').addEventListener('click', function() {
-				webviewApi.postMessage({ action: 'close' });
-			});
-		</script>
+		</form>
 		`
 	);
 
-	joplin.views.dialogs.onMessage(dialog, async () => {
-		await joplin.views.dialogs.close(dialog);
-	});
-
 	await joplin.views.dialogs.open(dialog);
 }
+ventListener('click', async function() {
+const pwd = document.getElementById('pwd').value;
+const err = document.getElementById('err');
+if (!pwd) {
+err.textContent = 'Introduce la contraseña.';
+return;
+}
+try {
+decryptedPlain = await decryptText(cipherBlock, pwd);
+document.getElementById('plainBox').textContent = decryptedPlain;
+document.getElementById('stepPwd').style.display = 'none';
+document.getElementById('stepResult').style.display = 'block';
+} catch (e) {
+err.textContent = 'Contraseña incorrecta o bloque dañado.';
+}
+});
+document.getElementById('btnCloseKeep').addEventListener('click', function() {
+webviewApi.postMessage({ action: 'close' });
+});
+document.getElementById('btnPermanent').addEventListener('click', function() {
+webviewApi.postMessage({ action: 'permanent', plain: decryptedPlain });
+});
 
+`
+);
+joplin.views.dialogs.onMessage(dialog, async (msg: any) => {
+if (msg.action === 'permanent' && typeof msg.plain === 'string') {
+if (wasSelected) {
+await joplin.commands.execute('replaceSelection', msg.plain);
+} else {
+const note = await joplin.workspace.selectedNote();
+if (note && note.body) {
+const newBody = note.body.replace(cipherBlock, msg.plain);
+await joplin.data.put(['notes', note.id], null, { body: newBody });
+}
+}
+}
+await joplin.views.dialogs.close(dialog);
+});
+await joplin.views.dialogs.open(dialog);
+}
 async function openEncryptDialog(dialog: string, plainText: string) {
 	const safeJsonText = JSON.stringify(plainText);
 
 	await joplin.views.dialogs.setHtml(
 		dialog,
 		`
-		<div style="font-family: sans-serif; padding: 10px; color: var(--joplin-color);">
+		<form id="encryptForm" name="encryptForm" style="font-family: sans-serif; padding: 10px; color: var(--joplin-color);">
 			<h3 style="margin-top: 0;">🔒 Cifrar selección (AES-256)</h3>
 			<p style="font-size: 13px; opacity: 0.85;">Introduce una contraseña para bloquear este texto:</p>
 			
 			<input id="pwd1" type="password" placeholder="Contraseña" style="width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; border-radius: 6px; border: 1px solid #888; font-size: 16px;" />
 			<input id="pwd2" type="password" placeholder="Repite la contraseña" style="width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 8px; border-radius: 6px; border: 1px solid #888; font-size: 16px;" />
+			<input id="cipherOut" name="cipherOut" type="hidden" value="" />
+			<input id="actionOut" name="actionOut" type="hidden" value="cancel" />
 			
 			<div id="err" style="color: #e53935; font-size: 13px; min-height: 18px; margin-bottom: 10px;"></div>
 
@@ -114,7 +145,7 @@ async function openEncryptDialog(dialog: string, plainText: string) {
 				<button id="btnCancel" type="button" style="padding: 10px 14px; border: 1px solid #888; border-radius: 6px; background: transparent; color: inherit; font-size: 15px;">Cancelar</button>
 				<button id="btnEncrypt" type="button" style="padding: 10px 16px; border: none; border-radius: 6px; background: #2e7d32; color: white; font-weight: bold; font-size: 15px;">Cifrar</button>
 			</div>
-		</div>
+		</form>
 
 		<script>
 			const plainText = ${safeJsonText};
@@ -159,7 +190,8 @@ async function openEncryptDialog(dialog: string, plainText: string) {
 			}
 
 			document.getElementById('btnCancel').addEventListener('click', function() {
-				webviewApi.postMessage({ action: 'cancel' });
+				document.getElementById('actionOut').value = 'cancel';
+				document.getElementById('encryptForm').submit();
 			});
 
 			document.getElementById('btnEncrypt').addEventListener('click', async function() {
@@ -178,7 +210,9 @@ async function openEncryptDialog(dialog: string, plainText: string) {
 
 				try {
 					const cipherBlock = await encryptText(plainText, p1);
-					webviewApi.postMessage({ action: 'encrypted', result: cipherBlock });
+					document.getElementById('cipherOut').value = cipherBlock;
+					document.getElementById('actionOut').value = 'encrypted';
+					document.getElementById('encryptForm').submit();
 				} catch (e) {
 					err.textContent = 'Error al cifrar: ' + e.message;
 				}
@@ -187,24 +221,22 @@ async function openEncryptDialog(dialog: string, plainText: string) {
 		`
 	);
 
-	joplin.views.dialogs.onMessage(dialog, async (msg: any) => {
-		if (msg.action === 'encrypted' && msg.result) {
-			await joplin.commands.execute('replaceSelection', msg.result);
-		}
-		await joplin.views.dialogs.close(dialog);
-	});
-
-	await joplin.views.dialogs.open(dialog);
+	const res = await joplin.views.dialogs.open(dialog);
+	const formData = res && res.formData && res.formData.encryptForm;
+	if (formData && formData.actionOut === 'encrypted' && formData.cipherOut) {
+		await joplin.commands.execute('replaceSelection', formData.cipherOut);
+	}
 }
-
 async function openDecryptDialog(dialog: string, cipherBlock: string, wasSelected: boolean) {
 	const safeCipherBlock = JSON.stringify(cipherBlock);
 
 	await joplin.views.dialogs.setHtml(
 		dialog,
 		`
-		<div style="font-family: sans-serif; padding: 10px; color: var(--joplin-color);">
+		<form id="decryptForm" name="decryptForm" style="font-family: sans-serif; padding: 10px; color: var(--joplin-color);">
 			<h3 style="margin-top: 0;">🔓 Descifrar contenido</h3>
+			<input id="plainOut" name="plainOut" type="hidden" value="" />
+			<input id="actionOut" name="actionOut" type="hidden" value="close" />
 			
 			<div id="stepPwd">
 				<p style="font-size: 13px; opacity: 0.85;">Introduce la contraseña para ver el contenido:</p>
@@ -225,7 +257,7 @@ async function openDecryptDialog(dialog: string, cipherBlock: string, wasSelecte
 					<button id="btnPermanent" type="button" style="padding: 10px; border: 1px solid #d32f2f; border-radius: 6px; background: transparent; color: #e53935; font-weight: bold; font-size: 14px;">Descodificar permanentemente en la nota</button>
 				</div>
 			</div>
-		</div>
+		</form>
 
 		<script>
 			const cipherBlock = ${safeCipherBlock};
@@ -270,46 +302,52 @@ async function openDecryptDialog(dialog: string, cipherBlock: string, wasSelecte
 			}
 
 			document.getElementById('btnCancel').addEventListener('click', function() {
-				webviewApi.postMessage({ action: 'close' });
+				document.getElementById('actionOut').value = 'close';
+				document.getElementById('decryptForm').submit();
 			});
-			document.getElementById('btnDecrypt').addEventListener('click', async function() {
-const pwd = document.getElementById('pwd').value;
-const err = document.getElementById('err');
-if (!pwd) {
-err.textContent = 'Introduce la contraseña.';
-return;
-}
-try {
-decryptedPlain = await decryptText(cipherBlock, pwd);
-document.getElementById('plainBox').textContent = decryptedPlain;
-document.getElementById('stepPwd').style.display = 'none';
-document.getElementById('stepResult').style.display = 'block';
-} catch (e) {
-err.textContent = 'Contraseña incorrecta o bloque dañado.';
-}
-});
-document.getElementById('btnCloseKeep').addEventListener('click', function() {
-webviewApi.postMessage({ action: 'close' });
-});
-document.getElementById('btnPermanent').addEventListener('click', function() {
-webviewApi.postMessage({ action: 'permanent', plain: decryptedPlain });
-});
 
-`
-);
-joplin.views.dialogs.onMessage(dialog, async (msg: any) => {
-if (msg.action === 'permanent' && typeof msg.plain === 'string') {
-if (wasSelected) {
-await joplin.commands.execute('replaceSelection', msg.plain);
-} else {
-const note = await joplin.workspace.selectedNote();
-if (note && note.body) {
-const newBody = note.body.replace(cipherBlock, msg.plain);
-await joplin.data.put(['notes', note.id], null, { body: newBody });
-}
-}
-}
-await joplin.views.dialogs.close(dialog);
-});
-await joplin.views.dialogs.open(dialog);
+			document.getElementById('btnDecrypt').addEventListener('click', async function() {
+				const pwd = document.getElementById('pwd').value;
+				const err = document.getElementById('err');
+				if (!pwd) {
+					err.textContent = 'Introduce la contraseña.';
+					return;
+				}
+				try {
+					decryptedPlain = await decryptText(cipherBlock, pwd);
+					document.getElementById('plainBox').textContent = decryptedPlain;
+					document.getElementById('stepPwd').style.display = 'none';
+					document.getElementById('stepResult').style.display = 'block';
+				} catch (e) {
+					err.textContent = 'Contraseña incorrecta o bloque dañado.';
+				}
+			});
+
+			document.getElementById('btnCloseKeep').addEventListener('click', function() {
+				document.getElementById('actionOut').value = 'close';
+				document.getElementById('decryptForm').submit();
+			});
+
+			document.getElementById('btnPermanent').addEventListener('click', function() {
+				document.getElementById('plainOut').value = decryptedPlain;
+				document.getElementById('actionOut').value = 'permanent';
+				document.getElementById('decryptForm').submit();
+			});
+		</script>
+		`
+	);
+
+	const res = await joplin.views.dialogs.open(dialog);
+	const formData = res && res.formData && res.formData.decryptForm;
+	if (formData && formData.actionOut === 'permanent' && typeof formData.plainOut === 'string') {
+		if (wasSelected) {
+			await joplin.commands.execute('replaceSelection', formData.plainOut);
+		} else {
+			const note = await joplin.workspace.selectedNote();
+			if (note && note.body) {
+				const newBody = note.body.replace(cipherBlock, formData.plainOut);
+				await joplin.data.put(['notes', note.id], null, { body: newBody });
+			}
+		}
+	}
 }
