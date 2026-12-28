@@ -260,3 +260,56 @@ async function openDecryptDialog(dialog: string, cipherBlock: string, wasSelecte
 					keyMaterial,
 					{ name: 'AES-GCM', length: 256 },
 					false,
+					['decrypt']
+);
+const decrypted = await crypto.subtle.decrypt(
+{ name: 'AES-GCM', iv: iv },
+key,
+data
+);
+return new TextDecoder().decode(decrypted);
+}
+document.getElementById('btnCancel').addEventListener('click', () => {
+webviewApi.postMessage({ action: 'close' });
+});
+document.getElementById('btnDecrypt').addEventListener('click', async () => {
+const pwd = document.getElementById('pwd').value;
+const err = document.getElementById('err');
+if (!pwd) {
+err.textContent = 'Introduce la contraseña.';
+return;
+}
+try {
+decryptedPlain = await decryptText(cipherBlock, pwd);
+document.getElementById('plainBox').textContent = decryptedPlain;
+document.getElementById('stepPwd').style.display = 'none';
+document.getElementById('stepResult').style.display = 'block';
+} catch (e) {
+err.textContent = 'Contraseña incorrecta o bloque dañado.';
+}
+});
+document.getElementById('btnCloseKeep').addEventListener('click', () => {
+webviewApi.postMessage({ action: 'close' });
+});
+document.getElementById('btnPermanent').addEventListener('click', () => {
+webviewApi.postMessage({ action: 'permanent', plain: decryptedPlain });
+});
+
+`
+);
+joplin.views.dialogs.onMessage(dialog, async (msg: any) => {
+if (msg.action === 'permanent' && typeof msg.plain === 'string') {
+if (wasSelected) {
+await joplin.commands.execute('replaceSelection', msg.plain);
+} else {
+const note = await joplin.workspace.selectedNote();
+if (note && note.body) {
+const newBody = note.body.replace(cipherBlock, msg.plain);
+await joplin.data.put(['notes', note.id], null, { body: newBody });
+}
+}
+}
+await joplin.views.dialogs.close(dialog);
+});
+await joplin.views.dialogs.open(dialog);
+}
