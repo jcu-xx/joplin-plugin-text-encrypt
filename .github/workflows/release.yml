@@ -24,3 +24,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: publish/*.jpl
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+         name: joplin-plugin-text-encrypt
+         path: publish/*.jpl
+       
