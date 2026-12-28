@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family:sans-serif;margin:0;padding:8px;">
+	<h3 style="margin-top:0;">🔓 Descifrar contenido</h3>
+	<div id="stepPwd">
+		<input id="pwd" type="password" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px;border-radius:6px;border:1px solid #888;font-size:16px;" />
+		<div id="err" style="color:#e53935;font-size:13px;min-height:18px;margin-bottom:8px;"></div>
+		<div style="display:flex;gap:10px;justify-content:flex-end;">
+			<button id="btnCancel" type="button" style="padding:10px 14px;border:1px solid #888;border-radius:6px;background:transparent;font-size:15px;">Cancelar</button>
+			<button id="btnDecrypt" type="button" style="padding:10px 16px;border:none;border-radius:6px;background:#2d6cdf;color:white;font-weight:bold;font-size:15px;">Ver texto</button>
+		</div>
+	</div>
+	<div id="stepResult" style="display:none;">
+		<div id="plainBox" style="padding:10px;border-radius:6px;background:#f0f0f0;border:1px solid #888;font-family:monospace;font-size:15px;word-break:break-all;user-select:all;margin-bottom:12px;"></div>
+		<div style="display:flex;flex-direction:column;gap:8px;">
+			<button id="btnCloseKeep" type="button" style="padding:10px;border:none;border-radius:6px;background:#2d6cdf;color:white;font-weight:bold;font-size:15px;">Cerrar (mantener cifrado)</button>
+			<button id="btnPermanent" type="button" style="padding:10px;border:1px solid #d32f2f;border-radius:6px;background:transparent;color:#e53935;font-weight:bold;font-size:14px;">Descodificar permanentemente</button>
+		</div>
+	</div>
+	<script>
+		const params = new URLSearchParams(window.location.search);
+		const b64 = params.get('data') || '';
+		const cipherBlock = decodeURIComponent(escape(atob(b64)));
+		let decryptedPlain = '';
+
+		async function decryptText(block, password) {
+			const clean = block.replace(/^🔒\[/, '').replace(/\]🔒$/, '');
+			const binary = atob(clean);
+			const combined = new Uint8Array(binary.length);
+			for (let i = 0; i < binary.length; i++) combined[i] = binary.charCodeAt(i);
+			const salt = combined.slice(0, 16);
+			const iv = combined.slice(16, 28);
+			const data = combined.slice(28);
+			const enc = new TextEncoder();
+			const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+			const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, keyMaterial, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+			const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+			return new TextDecoder().decode(decrypted);
+		}
+
+		document.getElementById('btnCancel').onclick = () => {
+			window.parent.postMessage({ type: 'decryptDone', action: 'close' }, '*');
+		};
+
+		document.getElementById('btnDecrypt').onclick = async () => {
+			const pwd = document.getElementById('pwd').value;
+			const err = document.getElementById('err');
+			if (!pwd) { err.textContent = 'Introduce la contraseña.'; return; }
+			try {
+				decryptedPlain = await decryptText(cipherBlock, pwd);
+				document.getElementById('plainBox').textContent = decryptedPlain;
+				document.getElementById('stepPwd').style.display = 'none';
+				document.getElementById('stepResult').style.display = 'block';
+			} catch (e) {
+				err.textContent = 'Contraseña incorrecta.';
+			}
+		};
+
+		document.getElementById('btnCloseKeep').onclick = () => {
+			window.parent.postMessage({ type: 'decryptDone', action: 'close' }, '*');
+		};
+
+		document.getElementById('btnPermanent').onclick = () => {
+			window.parent.postMessage({ type: 'decryptDone', action: 'permanent', plain: decryptedPlain }, '*');
+		};
+	</script>
+</body>
+</html>
