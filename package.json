@@ -1,6 +1,6 @@
 {
   "name": "joplin-plugin-text-encrypt",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Cifra y descifra fragmentos de texto seleccionados con AES-256 en Joplin Mobile y Desktop",
   "main": "dist/index.js",
   "scripts": {
