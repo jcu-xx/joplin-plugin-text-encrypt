@@ -52,23 +52,9 @@ async function decryptText(block, password) {
 	return new TextDecoder().decode(decrypted);
 }
 
-function submitDialogForm() {
-	const btn = document.getElementById('realSubmit');
-	if (btn) {
-		btn.click();
-	} else {
-		document.getElementById('mainForm').submit();
-	}
-}
-
 document.addEventListener('click', async function (e) {
 	const id = e.target && e.target.id;
 	if (!id) return;
-
-	if (id === 'btnCancel') {
-		document.getElementById('actionOut').value = 'cancel';
-		submitDialogForm();
-	}
 
 	if (id === 'btnEncrypt') {
 		const plainText = document.getElementById('plainIn').value;
@@ -76,10 +62,12 @@ document.addEventListener('click', async function (e) {
 		const p2 = document.getElementById('pwd2').value;
 		const err = document.getElementById('err');
 		if (!p1) {
+			err.style.color = '#e53935';
 			err.textContent = 'Escribe una contraseña.';
 			return;
 		}
 		if (p1 !== p2) {
+			err.style.color = '#e53935';
 			err.textContent = 'Las contraseñas no coinciden.';
 			return;
 		}
@@ -87,8 +75,10 @@ document.addEventListener('click', async function (e) {
 			const cipher = await encryptText(plainText, p1);
 			document.getElementById('cipherOut').value = cipher;
 			document.getElementById('actionOut').value = 'encrypted';
-			submitDialogForm();
+			err.style.color = '#2e7d32';
+			err.textContent = '✅ Texto cifrado. Pulsa abajo en "Aplicar / Cerrar".';
 		} catch (ex) {
+			err.style.color = '#e53935';
 			err.textContent = 'Error: ' + ex.message;
 		}
 	}
@@ -112,13 +102,9 @@ document.addEventListener('click', async function (e) {
 		}
 	}
 
-	if (id === 'btnCloseKeep') {
-		document.getElementById('actionOut').value = 'close';
-		submitDialogForm();
-	}
-
 	if (id === 'btnPermanent') {
 		document.getElementById('actionOut').value = 'permanent';
-		submitDialogForm();
+		const box = document.getElementById('plainBox');
+		box.textContent = '✅ Listo para descodificar. Pulsa abajo en "Aplicar / Cerrar".';
 	}
 });
