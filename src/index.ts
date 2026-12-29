@@ -313,6 +313,7 @@ async function runDecrypt(dialog: string, cipherBlock: string, wasSelected: bool
 
 async function showDecryptedPopup(dialog: string, cipherBlock: string, plainText: string, wasSelected: boolean) {
 	await joplin.views.dialogs.setButtons(dialog, [
+		{ id: 'copy', title: 'Copiar y cerrar' },
 		{ id: 'close', title: 'Cerrar (mantener cifrado)' },
 		{ id: 'permanent', title: 'Descodificar permanentemente' },
 	]);
@@ -326,7 +327,11 @@ async function showDecryptedPopup(dialog: string, cipherBlock: string, plainText
 	);
 
 	const resultRes = await joplin.views.dialogs.open(dialog);
-	if (resultRes && resultRes.id === 'permanent') {
+	if (!resultRes) return;
+
+	if (resultRes.id === 'copy') {
+		await joplin.clipboard.writeText(plainText);
+	} else if (resultRes.id === 'permanent') {
 		if (wasSelected) {
 			await joplin.commands.execute('replaceSelection', plainText);
 		} else {
