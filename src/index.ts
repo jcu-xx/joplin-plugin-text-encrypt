@@ -37,11 +37,17 @@ async function encryptText(text: string, password: string): Promise<string> {
 	for (let i = 0; i < combined.byteLength; i++) {
 		binary += String.fromCharCode(combined[i]);
 	}
-	return '🔒[' + btoa(binary) + ']🔒';
+	return '[🔒••••🔒](#enc:' + btoa(binary) + ')';
+}
+
+function extractBase64(block: string): string {
+	const newFmt = block.match(/^\[🔒••••🔒\]\(#enc:([A-Za-z0-9+/=]+)\)$/);
+	if (newFmt) return newFmt[1];
+	return block.replace(/^🔒\[/, '').replace(/\]🔒$/, '');
 }
 
 async function decryptText(block: string, password: string): Promise<string> {
-	const clean = block.replace(/^🔒\[/, '').replace(/\]🔒$/, '');
+	const clean = extractBase64(block);
 	const binary = atob(clean);
 	const combined = new Uint8Array(binary.length);
 	for (let i = 0; i < binary.length; i++) {
@@ -65,6 +71,8 @@ function escapeHtml(str: string): string {
 		.replace(/"/g, '&quot;');
 }
 
+const CIPHER_REGEX = /(\[🔒••••🔒\]\(#enc:[A-Za-z0-9+/=]+\)|🔒\[[A-Za-z0-9+/=]+\]🔒)/g;
+
 joplin.plugins.register({
 	onStart: async function () {
 		const dialog = await joplin.views.dialogs.create('textEncryptDialog');
@@ -77,8 +85,12 @@ joplin.plugins.register({
 				const selectedText: string = await joplin.commands.execute('selectedText');
 
 				if (selectedText && selectedText.trim().length > 0) {
-					if (selectedText.startsWith('🔒[') && selectedText.endsWith(']🔒')) {
-						await runDecrypt(dialog, selectedText, true);
+					const trimmed = selectedText.trim();
+					if (
+						(trimmed.startsWith('[🔒••••🔒](#enc:') && trimmed.endsWith(')')) ||
+						(trimmed.startsWith('🔒[') && trimmed.endsWith(']🔒'))
+					) {
+						await runDecrypt(dialog, trimmed, true);
 					} else {
 						await runEncrypt(dialog, selectedText);
 					}
@@ -87,11 +99,14 @@ joplin.plugins.register({
 					if (!note) return;
 
 					const body: string = note.body || '';
-					const regex = /🔒\[([A-Za-z0-9+/=]+)\]🔒/g;
-					const matches = [...body.matchAll(regex)];
+					const matches = [...body.matchAll(CIPHER_REGEX)];
 
 					if (matches.length === 0) {
-						await showAlert(dialog, '🔒 Cifrado', 'Selecciona el texto que quieres cifrar o toca sobre un bloque 🔒[...]🔒 ya cifrado.');
+						await showAlert(
+							dialog,
+							'🔒 Cifrado',
+							'Selecciona el texto que quieres cifrar o pon el cursor sobre un candado [🔒••••🔒] y pulsa el icono superior.'
+						);
 						return;
 					}
 
@@ -101,8 +116,20 @@ joplin.plugins.register({
 							const cursor = await joplin.commands.execute('editor.execCommand', { name: 'getCursor' });
 							if (cursor && typeof cursor.line === 'number') {
 								const lines = body.split('\n');
-								const lineMatch = (lines[cursor.line] || '').match(/🔒\[([A-Za-z0-9+/=]+)\]🔒/);
-								if (lineMatch) targetMatch = lineMatch[0];
+								const currentLine = lines[cursor.line] || '';
+								const lineMatches = [...currentLine.matchAll(CIPHER_REGEX)];
+								if (lineMatches.length === 1) {
+									targetMatch = lineMatches[0][0];
+								} else if (lineMatches.length > 1 && typeof cursor.ch === 'number') {
+									for (const m of lineMatches) {
+										const start = m.index || 0;
+										const end = start + m[0].length;
+										if (cursor.ch >= start && cursor.ch <= end) {
+											targetMatch = m[0];
+											break;
+										}
+									}
+								}
 							}
 						} catch (e) {}
 					}
@@ -202,7 +229,6 @@ async function runDecrypt(dialog: string, cipherBlock: string, wasSelected: bool
 		return;
 	}
 
-	// Mostrar resultado en ventana emergente con opción de descodificar permanentemente
 	await joplin.views.dialogs.setButtons(dialog, [
 		{ id: 'close', title: 'Cerrar (mantener cifrado)' },
 		{ id: 'permanent', title: 'Descodificar permanentemente' },
