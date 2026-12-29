@@ -73,6 +73,19 @@ function escapeHtml(str: string): string {
 
 const CIPHER_REGEX = /(\[🔒••••🔒\]\(#enc:[A-Za-z0-9+/=]+\)|🔒\[[A-Za-z0-9+/=]+\]🔒)/g;
 
+function getContextLabel(body: string, matchIndex: number, idx: number): string {
+	const before = body.slice(Math.max(0, matchIndex - 35), matchIndex).replace(/\n/g, ' ').trim();
+	const after = body.slice(matchIndex + 10, matchIndex + 45).replace(/\n/g, ' ').trim();
+	const cleanBefore = before.replace(/\[🔒••••🔒\]\(#enc:[A-Za-z0-9+/=]+\)/g, '🔒').trim();
+	if (cleanBefore) {
+		return `#${idx + 1}: ...${cleanBefore} [🔒••••🔒]`;
+	}
+	if (after && !after.startsWith('(#enc:')) {
+		return `#${idx + 1}: [🔒••••🔒] ${after.slice(0, 25)}...`;
+	}
+	return `Bloque cifrado #${idx + 1}`;
+}
+
 joplin.plugins.register({
 	onStart: async function () {
 		const dialog = await joplin.views.dialogs.create('textEncryptDialog');
@@ -105,36 +118,48 @@ joplin.plugins.register({
 						await showAlert(
 							dialog,
 							'🔒 Cifrado',
-							'Selecciona el texto que quieres cifrar o pon el cursor sobre un candado [🔒••••🔒] y pulsa el icono superior.'
+							'Selecciona el texto que quieres cifrar o pulsa el candado teniendo bloques cifrados en la nota.'
 						);
 						return;
 					}
 
-					let targetMatch = matches[0][0];
-					if (matches.length > 1) {
-						try {
-							const cursor = await joplin.commands.execute('editor.execCommand', { name: 'getCursor' });
-							if (cursor && typeof cursor.line === 'number') {
-								const lines = body.split('\n');
-								const currentLine = lines[cursor.line] || '';
-								const lineMatches = [...currentLine.matchAll(CIPHER_REGEX)];
-								if (lineMatches.length === 1) {
-									targetMatch = lineMatches[0][0];
-								} else if (lineMatches.length > 1 && typeof cursor.ch === 'number') {
-									for (const m of lineMatches) {
-										const start = m.index || 0;
-										const end = start + m[0].length;
-										if (cursor.ch >= start && cursor.ch <= end) {
-											targetMatch = m[0];
-											break;
-										}
+					if (matches.length === 1) {
+						await runDecrypt(dialog, matches[0][0], false);
+						return;
+					}
+
+					let detectedBlock: string | null = null;
+					try {
+						const sel = await joplin.commands.execute('editor.getSelection');
+						if (sel && sel.anchor && typeof sel.anchor.line === 'number') {
+							const lines = body.split('\n');
+							const currentLine = lines[sel.anchor.line] || '';
+							const lineMatches = [...currentLine.matchAll(CIPHER_REGEX)];
+							if (lineMatches.length === 1) {
+								detectedBlock = lineMatches[0][0];
+							} else if (lineMatches.length > 1 && typeof sel.anchor.ch === 'number') {
+								for (const m of lineMatches) {
+									const start = m.index || 0;
+									const end = start + m[0].length;
+									if (sel.anchor.ch >= start && sel.anchor.ch <= end) {
+										detectedBlock = m[0];
+										break;
 									}
 								}
 							}
-						} catch (e) {}
+						}
+					} catch (e) {}
+
+					if (detectedBlock) {
+						await runDecrypt(dialog, detectedBlock, false);
+						return;
 					}
 
-					await runDecrypt(dialog, targetMatch, false);
+					const options = matches.map((m, idx) => ({
+						block: m[0],
+						label: getContextLabel(body, m.index || 0, idx),
+					}));
+					await runDecryptWithPicker(dialog, options);
 				}
 			},
 		});
@@ -146,7 +171,6 @@ joplin.plugins.register({
 		);
 	},
 });
-
 async function showAlert(dialog: string, title: string, message: string) {
 	await joplin.views.dialogs.setButtons(dialog, [{ id: 'ok', title: 'Aceptar' }]);
 	await joplin.views.dialogs.setHtml(
@@ -195,6 +219,61 @@ async function runEncrypt(dialog: string, plainText: string, errorMsg: string = 
 	await joplin.commands.execute('replaceSelection', cipherBlock);
 }
 
+async function runDecryptWithPicker(
+	dialog: string,
+	options: { block: string; label: string }[],
+	selectedIndex: number = 0,
+	errorMsg: string = ''
+) {
+	await joplin.views.dialogs.setButtons(dialog, [
+		{ id: 'ok', title: 'Descifrar' },
+		{ id: 'cancel', title: 'Cancelar' },
+	]);
+
+	const optionsHtml = options
+		.map(
+			(opt, i) =>
+				`<option value="${i}" ${i === selectedIndex ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
+		)
+		.join('');
+
+	await joplin.views.dialogs.setHtml(
+		dialog,
+		`<form name="decryptForm" style="font-family:sans-serif;padding:10px;">
+			<h3 style="margin-top:0;">🔓 Descifrar contenido</h3>
+			${errorMsg ? `<p style="color:#e53935;font-weight:bold;margin:4px 0 8px;">${escapeHtml(errorMsg)}</p>` : ''}
+			<label style="display:block;font-size:13px;margin-bottom:4px;">Elige el bloque cifrado:</label>
+			<select name="blockIdx" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #888;font-size:15px;">
+				${optionsHtml}
+			</select>
+			<input name="pwd" type="password" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding:10px;border-radius:6px;border:1px solid #888;font-size:16px;" />
+		</form>`
+	);
+
+	const res = await joplin.views.dialogs.open(dialog);
+	if (!res || res.id !== 'ok') return;
+
+	const form = res.formData && res.formData.decryptForm;
+	const idx = form && form.blockIdx !== undefined ? parseInt(form.blockIdx, 10) : 0;
+	const pwd = (form && form.pwd) || '';
+	const chosen = options[idx] || options[0];
+
+	if (!pwd) {
+		await runDecryptWithPicker(dialog, options, idx, 'Introduce la contraseña.');
+		return;
+	}
+
+	let plainText = '';
+	try {
+		plainText = await decryptText(chosen.block, pwd);
+	} catch (e) {
+		await runDecryptWithPicker(dialog, options, idx, 'Contraseña incorrecta para ese bloque.');
+		return;
+	}
+
+	await showDecryptedPopup(dialog, chosen.block, plainText, false);
+}
+
 async function runDecrypt(dialog: string, cipherBlock: string, wasSelected: boolean, errorMsg: string = '') {
 	await joplin.views.dialogs.setButtons(dialog, [
 		{ id: 'ok', title: 'Descifrar' },
@@ -229,6 +308,10 @@ async function runDecrypt(dialog: string, cipherBlock: string, wasSelected: bool
 		return;
 	}
 
+	await showDecryptedPopup(dialog, cipherBlock, plainText, wasSelected);
+}
+
+async function showDecryptedPopup(dialog: string, cipherBlock: string, plainText: string, wasSelected: boolean) {
 	await joplin.views.dialogs.setButtons(dialog, [
 		{ id: 'close', title: 'Cerrar (mantener cifrado)' },
 		{ id: 'permanent', title: 'Descodificar permanentemente' },
