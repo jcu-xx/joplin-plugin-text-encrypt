@@ -14,7 +14,10 @@ function escapeHtml(str: string): string {
 joplin.plugins.register({
 	onStart: async function () {
 		const dialog = await joplin.views.dialogs.create('textEncryptDialog');
-		await joplin.views.dialogs.setButtons(dialog, []);
+		await joplin.views.dialogs.setButtons(dialog, [
+	{ id: 'ok', title: 'Aplicar / Cerrar' }
+]);
+
 		await joplin.views.dialogs.addScript(dialog, './dialog.js');
 
 		await joplin.commands.register({
