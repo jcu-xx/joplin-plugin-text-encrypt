@@ -90,6 +90,7 @@ async function runEncrypt(dialog: string, plainText: string) {
 			<div style="display:flex;gap:10px;justify-content:flex-end;">
 				<button id="btnCancel" type="button" style="padding:10px 14px;border:1px solid #888;border-radius:6px;background:transparent;font-size:15px;">Cancelar</button>
 				<button id="btnEncrypt" type="button" style="padding:10px 16px;border:none;border-radius:6px;background:#2e7d32;color:white;font-weight:bold;font-size:15px;">Cifrar</button>
+				<button id="realSubmit" type="submit" style="display:none;"></button>
 			</div>
 		</form>`
 	);
@@ -122,6 +123,7 @@ async function runDecrypt(dialog: string, cipherBlock: string, wasSelected: bool
 				<div style="display:flex;flex-direction:column;gap:8px;">
 					<button id="btnCloseKeep" type="button" style="padding:10px;border:none;border-radius:6px;background:#2d6cdf;color:white;font-weight:bold;font-size:15px;">Cerrar (mantener cifrado)</button>
 					<button id="btnPermanent" type="button" style="padding:10px;border:1px solid #d32f2f;border-radius:6px;background:transparent;color:#e53935;font-weight:bold;font-size:14px;">Descodificar permanentemente</button>
+					<button id="realSubmit" type="submit" style="display:none;"></button>
 				</div>
 			</div>
 		</form>`
