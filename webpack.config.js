@@ -24,7 +24,6 @@ module.exports = {
     new CopyPlugin({
       patterns: [
         { from: 'src/manifest.json', to: 'manifest.json' },
-        { from: 'src/dialog.js', to: 'dialog.js' },
       ],
     }),
   ],
