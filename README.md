@@ -30,7 +30,7 @@ Plugin para **Joplin Mobile (Android)** y **Joplin Desktop** que permite cifrar 
 
 ## 📦 Instalación
 
-1. Descarga el archivo **`joplin-plugin-text-encrypt.jpl`** desde la sección [Releases](https://github.com).
+1. Descarga el archivo **`joplin-plugin-text-encrypt.jpl`** desde la sección [Releases](https://github.com/jcu-xx)
 2. En Joplin, ve a **Configuración > Plugins**.
 3. Selecciona **Instalar desde archivo** y elige el `.jpl` descargado.
 4. Reinicia Joplin para activar el botón en la barra del editor.
@@ -39,5 +39,5 @@ Plugin para **Joplin Mobile (Android)** y **Joplin Desktop** que permite cifrar 
 
 ## ⚠️ Recomendaciones de seguridad
 
-* **No edites el código cifrado a mano:** Modificar o borrar un solo carácter dentro de `#enc:...` impedirá recuperar el texto original.
+* **☠️ 🚨 🚩 No edites el código cifrado a mano:** Modificar o borrar un solo carácter dentro de `#enc:...` impedirá recuperar el texto original.
 * **Historial de revisiones:** Si guardaste o sincronizaste la nota antes de cifrar el texto, recuerda que el historial de versiones de Joplin conserva copias anteriores durante los días configurados en tus ajustes.
