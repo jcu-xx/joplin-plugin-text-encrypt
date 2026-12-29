@@ -91,9 +91,6 @@ async function runEncrypt(dialog: string, plainText: string) {
 			<input id="pwd2" type="password" placeholder="Repite la contraseña" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:6px;border-radius:6px;border:1px solid #888;font-size:16px;" />
 			<div id="err" style="color:#e53935;font-size:13px;min-height:18px;margin-bottom:8px;"></div>
 			<div style="display:flex;gap:10px;justify-content:flex-end;">
-				<button id="btnCancel" type="button" style="padding:10px 14px;border:1px solid #888;border-radius:6px;background:transparent;font-size:15px;">Cancelar</button>
-				<button id="btnEncrypt" type="button" style="padding:10px 16px;border:none;border-radius:6px;background:#2e7d32;color:white;font-weight:bold;font-size:15px;">Cifrar</button>
-				<button id="realSubmit" type="submit" style="display:none;"></button>
 			</div>
 		</form>`
 	);
@@ -117,16 +114,11 @@ async function runDecrypt(dialog: string, cipherBlock: string, wasSelected: bool
 				<input id="pwd" type="password" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px;border-radius:6px;border:1px solid #888;font-size:16px;" />
 				<div id="err" style="color:#e53935;font-size:13px;min-height:18px;margin-bottom:8px;"></div>
 				<div style="display:flex;gap:10px;justify-content:flex-end;">
-					<button id="btnCancel" type="button" style="padding:10px 14px;border:1px solid #888;border-radius:6px;background:transparent;font-size:15px;">Cancelar</button>
-					<button id="btnDecrypt" type="button" style="padding:10px 16px;border:none;border-radius:6px;background:#2d6cdf;color:white;font-weight:bold;font-size:15px;">Ver texto</button>
 				</div>
 			</div>
 			<div id="stepResult" style="display:none;">
 				<div id="plainBox" style="padding:10px;border-radius:6px;background:rgba(128,128,128,0.15);border:1px solid #888;font-family:monospace;font-size:15px;word-break:break-all;user-select:all;margin-bottom:12px;"></div>
 				<div style="display:flex;flex-direction:column;gap:8px;">
-					<button id="btnCloseKeep" type="button" style="padding:10px;border:none;border-radius:6px;background:#2d6cdf;color:white;font-weight:bold;font-size:15px;">Cerrar (mantener cifrado)</button>
-					<button id="btnPermanent" type="button" style="padding:10px;border:1px solid #d32f2f;border-radius:6px;background:transparent;color:#e53935;font-weight:bold;font-size:14px;">Descodificar permanentemente</button>
-					<button id="realSubmit" type="submit" style="display:none;"></button>
 				</div>
 			</div>
 		</form>`
