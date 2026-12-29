@@ -3,7 +3,7 @@ const CopyPlugin = require('copy-webpack-plugin');
 
 module.exports = {
   entry: './src/index.ts',
-  target: 'node',
+  target: 'web',
   module: {
     rules: [
       {
@@ -19,7 +19,6 @@ module.exports = {
   output: {
     filename: 'index.js',
     path: path.resolve(__dirname, 'dist'),
-    libraryTarget: 'commonjs2',
   },
   plugins: [
     new CopyPlugin({
