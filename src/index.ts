@@ -37,13 +37,13 @@ async function encryptText(text: string, password: string): Promise<string> {
 	for (let i = 0; i < combined.byteLength; i++) {
 		binary += String.fromCharCode(combined[i]);
 	}
-	return '[🔒••••🔒](#enc:' + btoa(binary) + ')';
+	return '🔒' + btoa(binary) + '🔒';
 }
 
 function extractBase64(block: string): string {
-	const newFmt = block.match(/^\[🔒••••🔒\]\(#enc:([A-Za-z0-9+/=]+)\)$/);
-	if (newFmt) return newFmt[1];
-	return block.replace(/^🔒\[/, '').replace(/\]🔒$/, '');
+	const oldLink = block.match(/^\[🔒••••🔒\]\(#enc:([A-Za-z0-9+/=]+)\)$/);
+	if (oldLink) return oldLink[1];
+	return block.replace(/^🔒\[?/, '').replace(/\]?🔒$/, '');
 }
 
 async function decryptText(block: string, password: string): Promise<string> {
@@ -71,17 +71,12 @@ function escapeHtml(str: string): string {
 		.replace(/"/g, '&quot;');
 }
 
-const CIPHER_REGEX = /(\[🔒••••🔒\]\(#enc:[A-Za-z0-9+/=]+\)|🔒\[[A-Za-z0-9+/=]+\]🔒)/g;
-
+const CIPHER_REGEX = /(\[🔒••••🔒\]\(#enc:[A-Za-z0-9+/=]+\)|🔒\[?[A-Za-z0-9+/=]+\]?🔒)/g;
 function getContextLabel(body: string, matchIndex: number, idx: number): string {
 	const before = body.slice(Math.max(0, matchIndex - 35), matchIndex).replace(/\n/g, ' ').trim();
-	const after = body.slice(matchIndex + 10, matchIndex + 45).replace(/\n/g, ' ').trim();
-	const cleanBefore = before.replace(/\[🔒••••🔒\]\(#enc:[A-Za-z0-9+/=]+\)/g, '🔒').trim();
+	const cleanBefore = before.replace(CIPHER_REGEX, '🔒').trim();
 	if (cleanBefore) {
-		return `#${idx + 1}: ...${cleanBefore} [🔒••••🔒]`;
-	}
-	if (after && !after.startsWith('(#enc:')) {
-		return `#${idx + 1}: [🔒••••🔒] ${after.slice(0, 25)}...`;
+		return `#${idx + 1}: ...${cleanBefore} 🔒`;
 	}
 	return `Bloque cifrado #${idx + 1}`;
 }
@@ -101,7 +96,7 @@ joplin.plugins.register({
 					const trimmed = selectedText.trim();
 					if (
 						(trimmed.startsWith('[🔒••••🔒](#enc:') && trimmed.endsWith(')')) ||
-						(trimmed.startsWith('🔒[') && trimmed.endsWith(']🔒'))
+						(trimmed.startsWith('🔒') && trimmed.endsWith('🔒') && trimmed.length > 10)
 					) {
 						await runDecrypt(dialog, trimmed, true);
 					} else {
@@ -171,6 +166,7 @@ joplin.plugins.register({
 		);
 	},
 });
+
 async function showAlert(dialog: string, title: string, message: string) {
 	await joplin.views.dialogs.setButtons(dialog, [{ id: 'ok', title: 'Aceptar' }]);
 	await joplin.views.dialogs.setHtml(
@@ -182,7 +178,6 @@ async function showAlert(dialog: string, title: string, message: string) {
 	);
 	await joplin.views.dialogs.open(dialog);
 }
-
 async function runEncrypt(dialog: string, plainText: string, errorMsg: string = '') {
 	await joplin.views.dialogs.setButtons(dialog, [
 		{ id: 'ok', title: 'Cifrar' },
